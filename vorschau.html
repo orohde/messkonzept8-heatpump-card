@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messkonzept-8-Wärmepumpenkarte – Vorschau</title>
+<style>
+  :root {
+    --primary-text-color: #e1e1e1;
+    --secondary-text-color: #9b9b9b;
+    --card-background-color: #1c1c1c;
+    --secondary-background-color: #282828;
+    --divider-color: rgba(255, 255, 255, 0.14);
+    --primary-color: #03a9f4;
+  }
+  body { margin: 0; padding: 24px; background: #111; color: var(--primary-text-color); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 1.15rem; font-weight: 500; margin: 0 0 4px; }
+  p.note { color: var(--secondary-text-color); margin: 0 0 18px; font-size: 0.9rem; max-width: 60em; }
+  .layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .card { width: 420px; max-width: 100%; }
+  .card.wide { width: 860px; }
+  .card h2 { font-size: 0.85rem; font-weight: 500; color: var(--secondary-text-color); margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<h1>Messkonzept-8-Wärmepumpenkarte – Vorschau mit erfundenen Werten</h1>
+<p class="note">Die Seite ersetzt Home Assistant nur für die Optik: Temperaturen, Verbrauch und Laufzeiten sind ausgedacht, die Symbole vereinfacht gezeichnet. Oben heizt die Wärmepumpe, unten links lädt sie Warmwasser mit PV-Überschuss, unten rechts macht sie Pause. <code>?lang=en</code> zeigt die englische Fassung.</p>
+
+<div class="layout">
+  <div class="card wide"><h2 data-de="Breit: heizt" data-en="Wide: heating"></h2><messkonzept8-heatpump-card id="card1"></messkonzept8-heatpump-card></div>
+  <div class="card"><h2 data-de="Schmal: Warmwasser mit Überschuss" data-en="Narrow: hot water with surplus"></h2><messkonzept8-heatpump-card id="card2"></messkonzept8-heatpump-card></div>
+  <div class="card"><h2 data-de="Schmal: Pause, Monatsansicht" data-en="Narrow: pause, month view"></h2><messkonzept8-heatpump-card id="card3"></messkonzept8-heatpump-card></div>
+</div>
+
+<script>
+  /* Platzhalter für die Bausteine, die sonst Home Assistant liefert */
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML =
+        "<style>:host{display:block;background:var(--card-background-color);border:1px solid #2a2a2a;border-radius:12px}</style><slot></slot>";
+    }
+  });
+
+  const ICONS = {
+    "heat-pump": '<path d="M3 5h18v14H3zM16 9h3M16 12h3M16 15h3"/><circle cx="9.5" cy="12" r="4"/><path d="M9.5 8v8M5.5 12h8"/>',
+    "solar-power": '<path d="M4.5 11h15l2 9h-19zM9 11l-1 9M15 11l1 9M3.3 15.5h17.4M12 3v3M6.5 4.5 8 6.6M17.5 4.5 16 6.6"/>',
+    "thermometer": '<path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v7"/>',
+    "water-boiler": '<path d="M7 3h10a1 1 0 0 1 1 1v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM12 9.5c1.5 1.8 2.3 3 2.3 4a2.3 2.3 0 0 1-4.6 0c0-1 .8-2.2 2.3-4z"/>',
+    "pump": '<circle cx="11" cy="13" r="6"/><path d="M11 7V4h8v4M11 10v6M8 13h6"/>',
+    "heating-coil": '<path d="M4 7c3-3 5 3 8 0s5 3 8 0M4 12c3-3 5 3 8 0s5 3 8 0M4 17c3-3 5 3 8 0s5 3 8 0"/>',
+  };
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes() { return ["icon"]; }
+    connectedCallback() { this._draw(); }
+    attributeChangedCallback() { this._draw(); }
+    _draw() {
+      const name = (this.getAttribute("icon") || "").replace("mdi:", "");
+      const body = ICONS[name] || ICONS["thermometer"];
+      this.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+        style="width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);display:block">${body}</svg>`;
+    }
+  });
+</script>
+<script src="messkonzept8-heatpump-card.js"></script>
+<script>
+  const EN = new URLSearchParams(location.search).get("lang") === "en";
+  document.querySelectorAll("h2").forEach((h) => (h.textContent = h.dataset[EN ? "en" : "de"]));
+
+  const CONFIG = {
+    type: "custom:messkonzept8-heatpump-card",
+    power: "sensor.wp_leistung",
+    compressor: "binary_sensor.wp_verdichter",
+    modulation: "sensor.wp_modulation",
+    outdoor: "sensor.aussen",
+    cop: "sensor.wp_cop",
+    dhw_active: "binary_sensor.wp_warmwasser",
+    boost: "input_boolean.wp_ueberschuss",
+    energy: { grid: "sensor.wp_netz", own: "sensor.wp_eigen" },
+    price: 0.2315,
+    starts: "sensor.wp_starts",
+    runtime: "sensor.wp_stunden",
+    heater_runtime: ["sensor.wp_heizstab"],
+    temps: [
+      { name: EN ? "Flow" : "Vorlauf", entity: "sensor.vorlauf", icon: "mdi:heating-coil" },
+      { name: EN ? "Return" : "Rücklauf", entity: "sensor.ruecklauf", icon: "mdi:heating-coil" },
+      { name: EN ? "Buffer" : "Puffer", entity: "sensor.puffer", icon: "mdi:water-boiler" },
+      { name: EN ? "Hot water" : "Warmwasser", entity: "sensor.warmwasser", target: "number.warmwasser_soll", icon: "mdi:water-boiler" },
+    ],
+    flags: [
+      { name: EN ? "Circulation" : "Zirkulation", entity: "binary_sensor.zirkulation", icon: "mdi:pump" },
+      { name: EN ? "Heating rod" : "Heizstab", entity: "sensor.heizstab_leistung", icon: "mdi:heating-coil" },
+    ],
+  };
+
+  /* Erfundener Betrieb: je Stunde, ob der Verdichter läuft, ob er Warmwasser lädt, ob die Überschuss-Steuerung eingreift */
+  function noise(n) {
+    const x = Math.sin(n * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function hour(ms) {
+    const d = new Date(ms);
+    const doy = Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 86400000);
+    const h = d.getHours();
+    const season = Math.cos(((doy - 15) / 365) * 2 * Math.PI);
+    const dayKey = d.getFullYear() * 400 + doy;
+    const cold = Math.max(0.05, 0.5 + 0.5 * season + (noise(dayKey) - 0.5) * 0.3);
+    const sun = Math.max(0, Math.sin(((h - 7) / 10) * Math.PI)) * (0.2 + 0.8 * noise(dayKey + 3)) * (0.7 - 0.5 * season);
+    const dhw = h === 5 || h === 17 || (h === 12 && sun > 0.3);
+    const boost = h >= 11 && h <= 13 && sun > 0.3;
+    const run = dhw || noise(dayKey * 24 + h) < cold * 1.1;
+    const use = run ? (dhw ? 2.3 : 1.2 + cold * 1.3) : 0.08;
+    const own = Math.min(use, sun * 3.2);
+    return { run, dhw: dhw && run, boost, "sensor.wp_netz": use - own, "sensor.wp_eigen": own, "sensor.wp_stunden": run ? 1 : 0, "sensor.wp_starts": run && noise(dayKey * 24 + h + 0.5) > 0.55 ? 1 : 0, "sensor.wp_heizstab": cold > 0.9 && h === 6 ? 0.4 : 0 };
+  }
+  function sum(id, start, end) {
+    const stop = Math.min(end, Date.now());
+    let total = 0;
+    for (let t = start; t < stop; t += 3600000) total += (hour(t)[id] || 0) * Math.min(1, (stop - t) / 3600000);
+    return total;
+  }
+  function range(period, offset) {
+    const n = new Date();
+    if (period === "day") return [new Date(n.getFullYear(), n.getMonth(), n.getDate() + offset), new Date(n.getFullYear(), n.getMonth(), n.getDate() + offset + 1)];
+    if (period === "year") return [new Date(n.getFullYear() + offset, 0, 1), new Date(n.getFullYear() + offset + 1, 0, 1)];
+    return [new Date(n.getFullYear(), n.getMonth() + offset, 1), new Date(n.getFullYear(), n.getMonth() + offset + 1, 1)];
+  }
+  const HIST = { "binary_sensor.wp_verdichter": "run", "binary_sensor.wp_warmwasser": "dhw", "input_boolean.wp_ueberschuss": "boost" };
+
+  const S = (v, unit) => ({ state: String(v), attributes: unit ? { unit_of_measurement: unit } : {} });
+  function makeHass(scene) {
+    return {
+      locale: { language: EN ? "en" : "de" },
+      config: { currency: "EUR" },
+      states: {
+        "sensor.wp_leistung": S(scene.power, "W"),
+        "binary_sensor.wp_verdichter": S(scene.run ? "on" : "off"),
+        "sensor.wp_modulation": S(scene.mod, "%"),
+        "sensor.aussen": S(scene.out, "°C"),
+        "sensor.wp_cop": S(3.4),
+        "binary_sensor.wp_warmwasser": S(scene.dhw ? "on" : "off"),
+        "input_boolean.wp_ueberschuss": S(scene.boost ? "on" : "off"),
+        "sensor.vorlauf": S(scene.flow, "°C"),
+        "sensor.ruecklauf": S(scene.flow - 5.2, "°C"),
+        "sensor.puffer": S(scene.flow + 2.1, "°C"),
+        "sensor.warmwasser": S(scene.ww, "°C"),
+        "number.warmwasser_soll": S(scene.boost ? 55 : 50, "°C"),
+        "binary_sensor.zirkulation": S(scene.circ ? "on" : "off"),
+        "sensor.heizstab_leistung": S(0, "W"),
+      },
+      async callWS(msg) {
+        if (msg.type === "recorder/statistic_during_period") {
+          const [s, e] = range(msg.calendar.period, msg.calendar.offset || 0);
+          return { change: sum(msg.statistic_id, s.getTime(), e.getTime()) };
+        }
+        if (msg.type === "recorder/statistics_during_period") {
+          const out = {};
+          const s = new Date(msg.start_time);
+          const e = new Date(msg.end_time);
+          for (const id of msg.statistic_ids) {
+            out[id] = [];
+            let cur = new Date(s);
+            while (cur < e && cur.getTime() < Date.now()) {
+              const next = msg.period === "hour" ? new Date(cur.getTime() + 3600000)
+                         : msg.period === "day" ? new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1)
+                         : new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+              out[id].push({ start: cur.getTime(), end: next.getTime(), change: sum(id, cur.getTime(), next.getTime()) });
+              cur = next;
+            }
+          }
+          return out;
+        }
+        if (msg.type === "history/history_during_period") {
+          const out = {};
+          const s = new Date(msg.start_time).getTime();
+          const e = new Date(msg.end_time).getTime();
+          for (const id of msg.entity_ids) {
+            out[id] = [];
+            let last = null;
+            for (let t = s; t < e; t += 3600000) {
+              const state = hour(t)[HIST[id]] ? "on" : "off";
+              if (state !== last) out[id].push({ s: state, lu: t / 1000 });
+              last = state;
+            }
+          }
+          return out;
+        }
+        return null;
+      },
+    };
+  }
+
+  const SCENES = [
+    { power: 2350, run: true, dhw: false, boost: false, mod: 74, out: -1.8, flow: 34.6, ww: 47.6, circ: true },
+    { power: 2900, run: true, dhw: true, boost: true, mod: 92, out: 8.4, flow: 51.2, ww: 52.3, circ: false },
+    { power: 85, run: false, dhw: false, boost: false, mod: 0, out: 12.1, flow: 29.4, ww: 49.1, circ: false },
+  ];
+  const cards = ["card1", "card2", "card3"].map((id) => document.getElementById(id));
+  cards[0].setConfig({ ...CONFIG, title: EN ? "Heat pump" : "Wärmepumpe" });
+  cards[1].setConfig(CONFIG);
+  cards[2].setConfig({ ...CONFIG, period: "month" });
+  cards.forEach((card, i) => (card.hass = makeHass(SCENES[i])));
+
+  /* ?bild=1 zeigt nur die breite Karte, für Bildschirmfotos */
+  if (new URLSearchParams(location.search).get("bild")) {
+    document.querySelectorAll("h1, h2, p.note, .card:not(.wide)").forEach((el) => el.remove());
+    document.body.style.padding = "16px";
+    document.querySelector(".card.wide").style.width = "100%";
+  }
+</script>
+</body>
+</html>
