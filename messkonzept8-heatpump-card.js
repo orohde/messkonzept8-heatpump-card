@@ -12,7 +12,7 @@
  * License: MIT
  */
 
-const VERSION = "2026.12.02";
+const VERSION = "2026.12.03";
 
 const PERIODS = ["day", "month", "year"];
 const REFRESH_MS = 5 * 60 * 1000;
@@ -161,7 +161,13 @@ function langOf(hass) {
 function merge(config, lang) {
   const c = { ...DEFAULTS, ...config };
   for (const key of ["energy", "colors"]) c[key] = { ...DEFAULTS[key], ...(config[key] || {}) };
+  c.colors = hexColors(c.colors, DEFAULTS.colors);
   for (const key of ["temps", "flags"]) c[key] = (Array.isArray(config[key]) ? config[key] : []).filter((x) => x && typeof x === "object" && x.entity);
+  c.flags = c.flags.map((f) => {
+    const x = { ...f };
+    if (!isHex(x.color)) delete x.color;
+    return x;
+  });
   c.heater_runtime = (Array.isArray(config.heater_runtime) ? config.heater_runtime : config.heater_runtime ? [config.heater_runtime] : []).filter(Boolean);
   for (const key of ["kilo_threshold", "min_power"]) {
     const n = Number(c[key]);
@@ -170,6 +176,18 @@ function merge(config, lang) {
   if (!PERIODS.includes(c.period)) c.period = DEFAULTS.period;
   c.tx = I18N[lang] || I18N.en;
   return c;
+}
+
+/* Farben landen in style-Attributen: nur Hex-Werte zulassen, sonst Standard */
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const isHex = (v) => typeof v === "string" && HEX.test(v);
+function hexColors(colors, defaults) {
+  const out = {};
+  for (const [k, v] of Object.entries(colors || {})) {
+    if (isHex(v)) out[k] = v;
+    else if (defaults[k] !== undefined) out[k] = defaults[k];
+  }
+  return out;
 }
 
 function esc(text) {
